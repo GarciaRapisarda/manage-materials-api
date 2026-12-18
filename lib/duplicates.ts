@@ -1,9 +1,5 @@
 import { normalizeForMaterialMatch } from "./material-name-match";
 
-export function normalizeName(name: string): string {
-  return normalizeForMaterialMatch(name);
-}
-
 export interface DuplicateGroupInfo {
   count: number;
   ids: string[];

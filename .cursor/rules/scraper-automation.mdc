@@ -23,8 +23,8 @@ Implementar modos CLI alineados a Merlino/Ropelato:
 
 | Modo | Función |
 |------|---------|
-| `categories` | Descubrir árbol → `{origen}-categories.json` + CSV con `myCategory` vacío |
-| `mapping-check` | Contar hojas con `myCategory` listas para scrape |
+| `categories` | Descubrir árbol o lista → `{origen}-categories.json` + CSV. `myCategory` se prellena desde `CATEGORY_MAP` |
+| `mapping-check` | Solo Merlino y Ropelato: contar hojas con `myCategory` listas para scrape |
 | `test` | Una categoría hoja, pocas páginas |
 | `all` | Todas las hojas mapeadas |
 
@@ -54,15 +54,18 @@ Parser de categorías válidas desde `docs/categorias-llm-contexto.md`: líneas 
 
 ## Archivos por origen
 
-- `scripts/scrape-{origen}.ts` — scrape principal
+- `scripts/scrape-{origen}.ts` — scrape principal. Moreno es `scripts/scrape-materiales-moreno.ts`.
+- `scripts/{origen}-category-mapping.json` — mapeo usado al scrapear. Alumetal: `scripts/alumetal-category-mapping.json`.
 - `scripts/{origen}-category-map.ts` — defaults opcionales (pruebas)
 - `scripts/load-{origen}-mapping.ts` — prioridad: `scripts/{origen}-category-mapping.json` → CSV en `output/` → defaults del `.ts`
 - `scripts/output/{origen}-categories.json`, `{origen}-category-mapping.csv`
+- `data/source-links.json` — enlace `tienda:idDeLaTienda` → id de material. Si no existe, se lee `scripts/output/source-links.json`.
+- `data/import-history.json` — un objeto por corrida de **Ejecutar** (`executedAt`, `source`, `updated`, `created`, `skipped`, `held`, `failed`, `error?`).
 
 ## Probar antes de “all”
 
-1. `scrape:{origen}:categories`
-2. `map:{origen}:categories` → verificar `mapping-check` (~todas las hojas, no 2–3)
+1. `scrape:{origen}:categories` (el CSV ya trae `myCategory` desde `CATEGORY_MAP`)
+2. `map:{origen}:categories` → en Merlino y Ropelato, `mapping-check` (~todas las hojas, no 2–3)
 3. `scrape:{origen}:test`
 4. `scrape:{origen}`
 
@@ -78,4 +81,12 @@ Al terminar un scrape `all`, `scripts/write-last-update.ts` escribe `scripts/out
 
 JSON materials → import en UI → LLM asigna `categoryId` + unidad solo si falta `sourceCategory`. `resolveCategoryId` matchea por nombre si `sourceCategory` ya es categoría interna.
 
-Actualización de precios: `npm run scrape:all`, después **Cargar plan** por tienda. `sourceProductId` se enlaza en `scripts/output/source-links.json` la primera vez que el nombre coincide. Un precio al doble o a menos de la mitad no se pisa (`Precio raro`). El mismo id con otro color, medida, mano, calidad o código de modelo no se actualiza (`Nombre distinto`). Esas filas van a `import-anomalies-<fecha>.json` si se pulsa **Anotar con modelo**. No borrar ni renombrar desde ahí. El procedimiento para la persona está en `README.md`, sección **Próxima actualización de precios**.
+Actualización de precios: `npm run scrape:all`, después **Cargar plan** por tienda. `sourceProductId` se enlaza en `data/source-links.json` la primera vez que el nombre coincide. Un precio al doble o a menos de la mitad no se pisa (`Precio raro`). El mismo id con otro color, medida, mano, calidad o código de modelo no se actualiza (`Nombre distinto`). Esas filas van a `import-anomalies-<fecha>.json` si se pulsa **Anotar con modelo**. No borrar ni renombrar desde ahí. El resumen de **Ejecutar** se agrega a `data/import-history.json`. El procedimiento para la persona está en `README.md`, sección **Próxima actualización de precios**.
+
+## Actualización mensual
+
+1. `npm run scrape:all` (sin `--refresh-categories`, salvo que una tienda haya cambiado el menú).
+2. `npm run dev`, iniciar sesión y **Cargar plan** de cada tienda.
+3. Revisar Actualizar, Crear, Sin cambios, Precio raro y Nombre distinto.
+4. **Ejecutar**. Enlaces en `data/source-links.json`. Resumen en `data/import-history.json`.
+5. Si quedaron Precio raro o Nombre distinto, **Anotar con modelo**.

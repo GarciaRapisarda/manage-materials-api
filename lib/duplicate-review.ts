@@ -50,10 +50,6 @@ function compareIds(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true });
 }
 
-export function keepLowestId(ids: string[]): string {
-  return [...ids].sort(compareIds)[0];
-}
-
 function prepareName(raw: string): string {
   return normalizeForMaterialMatch(raw)
     .replace(/(\d),(\d)/g, "$1.$2")

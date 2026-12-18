@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getStoredToken } from "@/lib/auth";
 import { deleteMaterial } from "@/services/materials";
@@ -175,9 +176,9 @@ export function DuplicateReviewView() {
             El más reciente arranca sin marcar; podés cambiar cuál se conserva.
           </p>
         </div>
-        <a href="/" className={styles.link}>
+        <Link href="/" className={styles.link}>
           Volver al listado
-        </a>
+        </Link>
       </header>
       <div className={styles.toolbar}>
         <button

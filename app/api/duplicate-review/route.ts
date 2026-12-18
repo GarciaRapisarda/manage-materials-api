@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       keepId: string;
       deleteIds: string[];
       names: string[];
-      members?: Array<{ id: string }>;
+      members?: Array<{ id: string; updatedAt?: string }>;
     }>;
     mechanicalGroupCount?: number;
     llmConfirmedCount?: number;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getStoredToken } from "@/lib/auth";
 import { formatDate, formatPrice } from "@/lib/formatters";
@@ -198,9 +199,9 @@ export function NameReviewView() {
             Generada el {formatDate(review.generatedAt)}. El más reciente arranca sin marcar.
           </p>
         </div>
-        <a href="/" className={styles.link}>
+        <Link href="/" className={styles.link}>
           Volver al listado
-        </a>
+        </Link>
       </header>
       <div className={styles.toolbar}>
         <button type="button" className={filter === "all" ? styles.filterOn : styles.filter} onClick={() => setFilter("all")}>

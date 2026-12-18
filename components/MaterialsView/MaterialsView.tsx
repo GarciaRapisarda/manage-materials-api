@@ -588,7 +588,7 @@ export function MaterialsView() {
           onClick={selectDuplicatesForCleanup}
           disabled={duplicateGroupCount === 0}
           className={styles.selectDuplicatesBtn}
-          title="En cada grupo duplicado se conserva el menor ID; el resto queda seleccionado para eliminar"
+          title="En cada grupo duplicado se conserva el updated_at más reciente y, ante empate, el mayor ID; el resto queda seleccionado para eliminar"
         >
           Seleccionar duplicados para eliminar
         </button>

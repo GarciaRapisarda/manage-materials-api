@@ -29,6 +29,10 @@ import type { Material } from "@/types/material";
 import type { Category } from "@/types/category";
 import styles from "./ChunkImportSection.module.css";
 
+function indexesExceptHold(items: ChunkPreviewItem[]): number[] {
+  return items.flatMap((item, index) => (item.action === "hold" ? [] : [index]));
+}
+
 interface ChunkImportSectionProps {
   categories: Category[];
   onSuccess: () => void;
@@ -62,11 +66,13 @@ function ChunkImportSectionInner({
     updated: number;
     created: number;
     failed: string | null;
+    warnings: string[];
   } | null>(null);
   const [alumetalError, setAlumetalError] = useState<string | null>(null);
   const [scrapeUpdates, setScrapeUpdates] = useState<ScrapeUpdateRow[]>([]);
   const [loadingSource, setLoadingSource] = useState<string | null>(null);
   const [loadedSourceLabel, setLoadedSourceLabel] = useState<string | null>(null);
+  const [importSource, setImportSource] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const matchMaterialsRef = useRef<Material[] | null>(null);
 
@@ -172,7 +178,7 @@ function ChunkImportSectionInner({
     const plan = analyzeImportPreview(itemsPreview, resolveCategoryId);
     setImportPlan(plan);
     setPreview(itemsPreview);
-    setIncluded(new Set(itemsPreview.flatMap((item, index) => (item.action === "hold" ? [] : [index]))));
+    setIncluded(new Set(indexesExceptHold(itemsPreview)));
     setExecResult(null);
     setCategoriesAssigned(false);
 
@@ -215,6 +221,7 @@ function ChunkImportSectionInner({
     const links = await loadSourceLinks();
     const itemsPreview = matchChunkToMaterials(parsed, matchMaterials, links);
     setLoadedSourceLabel(sourceLabel);
+    setImportSource(source ?? "");
     await prepareImportPreview(itemsPreview);
   }
 
@@ -307,13 +314,14 @@ function ChunkImportSectionInner({
       setAlumetalError(body.error ?? "No se pudo anotar");
       return;
     }
-    setExecResult({ updated: 0, created: 0, failed: null });
+    setExecResult({ updated: 0, created: 0, failed: null, warnings: [] });
     setExecuteProgress(`Notas guardadas para ${body.items ?? items.length} anomalías`);
   }
 
   async function handleParse() {
     setCategorizeError(null);
     try {
+      setImportSource("");
       const parsed = parseChunk(chunkText);
       const matchMaterials = await getMaterialsForMatch();
       const links = await loadSourceLinks();
@@ -333,6 +341,7 @@ function ChunkImportSectionInner({
   }
 
   function toggleInclude(index: number) {
+    if (preview?.[index]?.action === "hold") return;
     setIncluded((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
@@ -343,7 +352,7 @@ function ChunkImportSectionInner({
 
   function selectAll(checked: boolean) {
     if (!preview) return;
-    setIncluded(checked ? new Set(preview.flatMap((item, index) => (item.action === "hold" ? [] : [index]))) : new Set());
+    setIncluded(checked ? new Set(indexesExceptHold(preview)) : new Set());
   }
 
   function updateItemField(
@@ -507,42 +516,92 @@ function ChunkImportSectionInner({
       );
     }
 
-    setExecuting(false);
-    setExecuteProgress(null);
-    setExecResult({ updated, created, failed });
-    if (!failed) {
-      for (const item of toRun) {
-        if (item.action === "skip" && item.matchedMaterial) remember(item, item.matchedMaterial.id);
-      }
-      if (Object.keys(newLinks).length > 0) {
-        await fetch("/api/source-links", {
+    for (const item of toRun) {
+      if (item.action === "skip" && item.matchedMaterial) remember(item, item.matchedMaterial.id);
+    }
+
+    const warnings: string[] = [];
+    if (Object.keys(newLinks).length > 0) {
+      try {
+        const res = await fetch("/api/source-links", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ links: newLinks }),
         });
+        if (!res.ok) {
+          console.error("No se pudieron guardar los enlaces de tienda", res.status, await res.text());
+          warnings.push(
+            "No se pudieron guardar los enlaces de tienda. Los cambios que ya se aplicaron siguen en la API."
+          );
+        }
+      } catch (err) {
+        console.error("No se pudieron guardar los enlaces de tienda", err);
+        warnings.push(
+          "No se pudieron guardar los enlaces de tienda. Los cambios que ya se aplicaron siguen en la API."
+        );
       }
-      const anomalies = preview
-        .filter((item) => item.action === "hold")
-        .map((item) => ({
-          source: item.parsed.source ?? "",
-          sourceProductId: item.parsed.sourceProductId ?? "",
-          materialId: item.matchedMaterial?.id ?? null,
-          reason: item.holdReason ?? "price",
-          currentName: item.matchedMaterial?.name ?? "",
-          incomingName: item.parsed.name,
-          currentPrice: item.matchedMaterial?.price ?? 0,
-          incomingPrice: item.parsed.price,
-        }));
-      if (anomalies.length > 0) {
-        await fetch("/api/import-anomalies", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: anomalies }),
-        });
-      }
-      matchMaterialsRef.current = null;
-      onSuccess();
     }
+
+    if (!failed) {
+      try {
+        const anomalies = preview
+          .filter((item) => item.action === "hold")
+          .map((item) => ({
+            source: item.parsed.source ?? "",
+            sourceProductId: item.parsed.sourceProductId ?? "",
+            materialId: item.matchedMaterial?.id ?? null,
+            reason: item.holdReason ?? "price",
+            currentName: item.matchedMaterial?.name ?? "",
+            incomingName: item.parsed.name,
+            currentPrice: item.matchedMaterial?.price ?? 0,
+            incomingPrice: item.parsed.price,
+          }));
+        if (anomalies.length > 0) {
+          await fetch("/api/import-anomalies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: anomalies }),
+          });
+        }
+      } catch (err) {
+        console.error("No se pudieron anotar las anomalías de la corrida", err);
+      }
+    }
+
+    if (updated > 0 || created > 0) {
+      matchMaterialsRef.current = null;
+    }
+
+    const skipped = toRun.filter((item) => item.action === "skip").length;
+    const held = preview.filter((item) => item.action === "hold").length;
+    try {
+      const historyRes = await fetch("/api/import-history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          executedAt: new Date().toISOString(),
+          source: importSource,
+          updated,
+          created,
+          skipped,
+          held,
+          failed: failed ? 1 : 0,
+          ...(failed ? { error: failed } : {}),
+        }),
+      });
+      if (!historyRes.ok) {
+        console.error("No se pudo guardar el historial de la corrida", historyRes.status, await historyRes.text());
+        warnings.push("No se pudo guardar el historial de la corrida.");
+      }
+    } catch (err) {
+      console.error("No se pudo guardar el historial de la corrida", err);
+      warnings.push("No se pudo guardar el historial de la corrida.");
+    }
+
+    setExecuting(false);
+    setExecuteProgress(null);
+    setExecResult({ updated, created, failed, warnings });
+    if (!failed) onSuccess();
   }
 
   const updateCount = preview?.filter((p, i) => included.has(i) && p.action === "update").length ?? 0;
@@ -570,8 +629,9 @@ function ChunkImportSectionInner({
   const visiblePreview = previewTruncated
     ? filteredPreview.slice(0, IMPORT_PREVIEW_ROW_CAP)
     : filteredPreview;
-  const includedCount = preview ? [...included].length : 0;
-  const allIncluded = Boolean(preview && includedCount === preview.length);
+  const selectable = preview ? indexesExceptHold(preview) : [];
+  const includedCount = selectable.filter((index) => included.has(index)).length;
+  const allIncluded = selectable.length > 0 && includedCount === selectable.length;
   const needsCategoryAssign = Boolean(
     importPlan &&
       importPlan.create > 0 &&
@@ -783,13 +843,14 @@ function ChunkImportSectionInner({
                     <input
                       type="checkbox"
                       checked={allIncluded}
+                      disabled={selectable.length === 0}
                       onChange={(e) => selectAll(e.target.checked)}
                       aria-label="Incluir todos"
                     />
                     Incluir todos
                   </label>
                   <span className={styles.count}>
-                    {includedCount} de {preview.length} seleccionados
+                    {includedCount} de {selectable.length} seleccionados
                   </span>
                 </div>
                 <div className={styles.tableScroll}>
@@ -812,7 +873,8 @@ function ChunkImportSectionInner({
                           <td className={styles.tdCheck}>
                             <input
                               type="checkbox"
-                              checked={included.has(i)}
+                              checked={item.action !== "hold" && included.has(i)}
+                              disabled={item.action === "hold"}
                               onChange={() => toggleInclude(i)}
                               aria-label={`Incluir ${item.parsed.name}`}
                             />
@@ -971,28 +1033,35 @@ function ChunkImportSectionInner({
               </div>
 
               {execResult && (
-                <div
-                  className={
-                    execResult.failed ? styles.resultError : styles.resultSuccess
-                  }
-                >
-                  {execResult.failed ? (
-                    <>
-                      {execResult.updated} actualizado
-                      {execResult.updated !== 1 ? "s" : ""},{" "}
-                      {execResult.created} creado
-                      {execResult.created !== 1 ? "s" : ""}. Error en:{" "}
-                      {execResult.failed}
-                    </>
-                  ) : (
-                    <>
-                      {execResult.updated} actualizado
-                      {execResult.updated !== 1 ? "s" : ""},{" "}
-                      {execResult.created} creado
-                      {execResult.created !== 1 ? "s" : ""} correctamente.
-                    </>
-                  )}
-                </div>
+                <>
+                  <div
+                    className={
+                      execResult.failed ? styles.resultError : styles.resultSuccess
+                    }
+                  >
+                    {execResult.failed ? (
+                      <>
+                        {execResult.updated} actualizado
+                        {execResult.updated !== 1 ? "s" : ""},{" "}
+                        {execResult.created} creado
+                        {execResult.created !== 1 ? "s" : ""}. Error en:{" "}
+                        {execResult.failed}
+                      </>
+                    ) : (
+                      <>
+                        {execResult.updated} actualizado
+                        {execResult.updated !== 1 ? "s" : ""},{" "}
+                        {execResult.created} creado
+                        {execResult.created !== 1 ? "s" : ""} correctamente.
+                      </>
+                    )}
+                  </div>
+                  {execResult.warnings.map((warning) => (
+                    <p key={warning} className={styles.resultError} role="alert">
+                      {warning}
+                    </p>
+                  ))}
+                </>
               )}
             </>
           )}

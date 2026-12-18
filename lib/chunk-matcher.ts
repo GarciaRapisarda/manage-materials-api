@@ -3,7 +3,7 @@ import type { Material } from "@/types/material";
 import { identityChanged, priceJumps, sourceLinkKey, type HoldReason } from "./import-guard";
 import { hygieneMatchKey, cleanDisplayName } from "./name-hygiene";
 
-export function normalizeForMatch(name: string): string {
+function normalizeForMatch(name: string): string {
   return hygieneMatchKey(name);
 }
 
@@ -46,8 +46,9 @@ function decideAction(
 ): { action: ChunkPreviewAction; holdReason?: HoldReason } {
   if (!material) return { action: "create" };
   if (identityChanged(material.name, incomingName)) return { action: "hold", holdReason: "identity" };
-  if (price != null && priceJumps(material.price, price)) return { action: "hold", holdReason: "price" };
-  if (price != null && Math.abs(price - material.price) < 0.01) return { action: "skip" };
+  if (price == null) return { action: "skip" };
+  if (priceJumps(material.price, price)) return { action: "hold", holdReason: "price" };
+  if (Math.abs(price - material.price) < 0.01) return { action: "skip" };
   return { action: "update" };
 }
 

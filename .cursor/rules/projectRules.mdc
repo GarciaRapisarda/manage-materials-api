@@ -7,76 +7,41 @@ alwaysApply: true
 
 Este proyecto es una herramienta interna de escritorio/web local para administrar materiales de construcción mediante APIs ya existentes.
 
-El objetivo es crear una interfaz gráfica simple, clara y mantenible para usar en PC local, que permita consultar, revisar y editar materiales sin tener que operar manualmente uno por uno desde requests sueltas.
+La interfaz corre en PC local: consulta, revisa y edita materiales sin operar request por request.
 
 NO es un sistema público.
-NO requiere autenticación por ahora.
 NO requiere despliegue.
-Debe pensarse para correr localmente durante el desarrollo.
+Debe pensarse para correr localmente.
+
+La API exige sesión. La app tiene login en `/login` y usa ese token en las llamadas.
 
 ---
 
-## Objetivo inicial
+## Qué cubre la app
 
-Construir la base de una aplicación frontend que permita:
+1. Listado por categoría desde `baseUrl/category/all` y `baseUrl/category/materials/:id`. El import masivo usa `baseUrl/materials/all` para comparar nombres.
 
-1. Obtener el listado completo de materiales desde:
-   `baseUrl/category/all` (categorías) y `baseUrl/category/materials/:id` (materiales por categoría). Import masivo usa `baseUrl/materials/all` solo para comparar nombres.
+2. Tabla administrable con id, name, description, price, unit, brand, unquoted, temporary y updated_at. Incluye alta, edición parcial (patch), eliminación, filtros, loading y error.
 
-2. Mostrar esos materiales en una vista tipo tabla o listado administrable.
+3. Exportación CSV y XLSX, de la página y de los materiales visibles.
 
-3. Preparar la estructura del proyecto para que más adelante pueda soportar:
-   - altas de materiales
-   - ediciones parciales (patch)
-   - eliminación
-   - detección de duplicados
-   - revisión de precios
-   - exportación a Excel
-   - edición masiva respetando IDs existentes y formato esperado
+4. Importación de JSON de scrapers y de chunk de texto: actualiza precios, crea materiales y deja en espera las filas con precio raro o nombre distinto. Los enlaces `tienda:idDeLaTienda` → id de material viven en `data/source-links.json`. Si ese archivo todavía no existe, la lectura usa `scripts/output/source-links.json`. Cada **Ejecutar** agrega un resumen en `data/import-history.json`.
 
-IMPORTANTE:
-En esta primera etapa NO implementar toda la lógica avanzada.
-Primero dejar bien creada la base del proyecto, su arquitectura, la pantalla inicial y la integración de lectura con la API.
+5. Duplicados: selección en la tabla principal y revisión en `/duplicados`. En la limpieza de la tabla se conserva el `updated_at` más reciente y, ante empate, el mayor ID.
+
+6. Revisión de nombres en `/nombres`.
 
 ---
 
-## Stack deseado
+## Stack
 
 - Next.js 15
 - TypeScript
 - Proyecto local
 - Sin Tailwind
-- Estilos con CSS Modules o una solución simple y ordenada
+- Estilos con CSS Modules
 - Componentes reutilizables
 - Código claro, mantenible y desacoplado
-
----
-
-## Requisitos funcionales iniciales
-
-Implementar solo lo básico:
-
-- una pantalla principal de administración de materiales
-- fetch de categorías y materiales por categoría en la vista principal; `materials/all` solo al importar JSON
-- manejo de loading
-- manejo de error
-- render del array `data`
-- tabla o grilla con columnas al menos para:
-  - id
-  - name
-  - description
-  - price
-  - unit
-  - brand
-  - unquoted
-  - temporary
-  - updated_at
-
-No inventar todavía flujos complejos.
-No agregar lógica masiva.
-No agregar importación ni exportación de Excel todavía.
-No agregar formularios finales de alta todavía.
-Solo dejar el proyecto bien preparado para crecer hacia eso.
 
 ---
 
@@ -103,3 +68,4 @@ La API responde con una estructura similar a esta:
     }
   ]
 }
+```

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { config } from "dotenv";
-import { API_BASE_URL, CATEGORIES_PATH } from "../config/api";
 import { alumetalToParsed, type AlumetalMaterial } from "../lib/alumetal-importer";
 import { matchChunkToMaterials } from "../lib/chunk-matcher";
 import {
@@ -9,10 +8,6 @@ import {
   estimateLlmMinutes,
   LARGE_IMPORT_THRESHOLD,
 } from "../lib/import-plan";
-import { normalizeCategoryFromApi } from "../services/categories";
-import {
-  fetchAllMaterials,
-} from "../services/materials";
 import type { Category } from "../types/category";
 import type { Material } from "../types/material";
 
@@ -42,19 +37,53 @@ function loadJson(path: string): AlumetalMaterial[] {
   return items;
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function fetchJson<T>(url: string, token: string): Promise<T> {
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   if (!res.ok) {
     throw new Error(`${url} → ${res.status} ${res.statusText}`);
   }
   return res.json() as Promise<T>;
 }
 
+function loadSourceLinks(): Record<string, string> {
+  const primary = resolve(process.cwd(), "data", "source-links.json");
+  const fallback = resolve(process.cwd(), "scripts", "output", "source-links.json");
+  const linksPath = existsSync(primary) ? primary : fallback;
+  if (!existsSync(linksPath)) return {};
+  return (
+    (JSON.parse(readFileSync(linksPath, "utf-8")) as { links?: Record<string, string> }).links ??
+    {}
+  );
+}
+
 async function main() {
   const fileArg = process.argv[2];
   if (!fileArg) {
     console.error("Uso: npm run analyze:import -- <ruta-al-json>");
-    console.error("Requiere la API en NEXT_PUBLIC_API_BASE_URL (ver .env.local).");
+    console.error(
+      "Requiere la API en NEXT_PUBLIC_API_BASE_URL y sesión EDIFY_USERNAME / EDIFY_PASSWORD (ver .env.local)."
+    );
+    process.exit(1);
+  }
+
+  const username = process.env.EDIFY_USERNAME?.trim();
+  const password = process.env.EDIFY_PASSWORD?.trim();
+  if (!username || !password) {
+    console.error(
+      "Faltan EDIFY_USERNAME y EDIFY_PASSWORD en .env.local. La API exige sesión."
+    );
+    process.exit(1);
+  }
+
+  const { login } = await import("../services/auth");
+  const { fetchAllMaterials } = await import("../services/materials");
+  const { normalizeCategoryFromApi } = await import("../services/categories");
+  const { API_BASE_URL, CATEGORIES_PATH } = await import("../config/api");
+  const token = await login({ username, password });
+  if (!token) {
+    console.error("El login no devolvió token");
     process.exit(1);
   }
 
@@ -64,22 +93,20 @@ async function main() {
     filePath.toLowerCase().includes(name)
   );
   const parsed = alumetalToParsed(items, source ?? null);
-  const linksPath = resolve(process.cwd(), "scripts", "output", "source-links.json");
-  const links = existsSync(linksPath)
-    ? ((JSON.parse(readFileSync(linksPath, "utf-8")) as { links?: Record<string, string> }).links ?? {})
-    : {};
+  const links = loadSourceLinks();
 
   const categoriesPath = CATEGORIES_PATH.startsWith("/")
     ? CATEGORIES_PATH.slice(1)
     : CATEGORIES_PATH;
   const categoriesJson = await fetchJson<{ data?: unknown }>(
-    `${API_BASE_URL}/${categoriesPath}`
+    `${API_BASE_URL}/${categoriesPath}`,
+    token
   );
   const categories: Category[] = Array.isArray(categoriesJson.data)
     ? categoriesJson.data.map((row) => normalizeCategoryFromApi(row))
     : [];
 
-  const materialsJson = await fetchAllMaterials();
+  const materialsJson = await fetchAllMaterials(token);
   const materials: Material[] = materialsJson.data;
 
   function resolveCategoryId(categoryName: string): string {

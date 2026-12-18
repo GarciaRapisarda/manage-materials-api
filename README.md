@@ -26,9 +26,17 @@ Recorre Alumetal, Todo Proyectable, Edify, Moreno, Merlino y Ropelato. Actualiza
 | Precio raro | El nuevo es el doble o menos de la mitad. No viene marcado y **Ejecutar no lo pisa**. |
 | Nombre distinto | El mismo id de tienda cambió de color, medida, mano, calidad o código (C-28 contra CC-28). No se actualiza. |
 
-4. **Ejecutar** los marcados. Precios y altas van de a 8. Si un precio falla, se corta y no sigue con las altas. Los que salieron bien quedan enlazados en `scripts/output/source-links.json` (`tienda:idDeLaTienda` → id del material). La próxima corrida de esa tienda actualiza esa ficha aunque el nombre traiga un guión de más.
+4. **Ejecutar** los marcados. Precios y altas van de a 8. Si un precio falla, se corta y no sigue con las altas. Los `update`, `create` y `skip` que salieron bien quedan enlazados en `data/source-links.json` (`tienda:idDeLaTienda` → id del material), aunque otro `PATCH` o `POST` haya fallado. El resumen de la corrida se agrega a `data/import-history.json`. La próxima corrida de esa tienda actualiza esa ficha aunque el nombre traiga un guión de más.
 
 5. **Anotar con modelo**, solo si hay filas en "Precio raro" o "Nombre distinto". Escribe `scripts/output/import-anomalies-<fecha>.json` con una nota. No borra ni renombra. Esas filas se miran a mano.
+
+### Checklist mensual
+
+1. `npm run scrape:all` (sin `--refresh-categories`, salvo que una tienda haya cambiado el menú).
+2. `npm run dev`, iniciar sesión y **Cargar plan** de cada tienda.
+3. Revisar Actualizar, Crear, Sin cambios, Precio raro y Nombre distinto.
+4. **Ejecutar**. Enlaces en `data/source-links.json`. Resumen en `data/import-history.json`.
+5. Si quedaron Precio raro o Nombre distinto, **Anotar con modelo**.
 
 Opcional, antes del paso 2, el mismo conteo por consola:
 
@@ -64,7 +72,7 @@ Sustituí `{origen}` por el nombre del scraper (`ropelato`, `merlino`, etc.).
 
 1. **Descubrir categorías** de la tienda  
    `npm run scrape:{origen}:categories`  
-   Genera `scripts/output/{origen}-categories.json` y `{origen}-category-mapping.csv` (columna `myCategory` vacía al inicio).
+   Genera `scripts/output/{origen}-categories.json` y `{origen}-category-mapping.csv`. El modo `categories` prellena `myCategory` desde `CATEGORY_MAP`; si el slug no está en el mapa, la celda queda vacía.
 
 2. **Mapear categorías con LLM** (no editar el CSV a mano salvo excepciones)  
    `npm run map:{origen}:categories`  
@@ -72,9 +80,9 @@ Sustituí `{origen}` por el nombre del scraper (`ropelato`, `merlino`, etc.).
    Requiere `OPENAI_API_KEY` en `.env.local`.  
    Opcional: `--force` para remapear todo (`npx tsx scripts/map-categories-llm.ts ropelato --force`).
 
-3. **Verificar** cuántas quedaron listas  
+3. **Verificar** cuántas quedaron listas (Merlino y Ropelato)  
    `npm run scrape:{origen}:mapping-check`  
-   Debe mostrar ~todas las hojas con `myCategory`, no solo 2–3 filas de prueba.
+   `mapping-check` aplica a Merlino y Ropelato. Debe mostrar ~todas las hojas con `myCategory`, no solo 2–3 filas de prueba.
 
 4. **Scrapear** el catálogo  
    `npm run scrape:{origen}:test` (una categoría, prueba rápida) → `npm run scrape:{origen}` (completo).  
@@ -87,7 +95,7 @@ Sustituí `{origen}` por el nombre del scraper (`ropelato`, `merlino`, etc.).
 
 - Scrapear solo categorías **hoja** (sin hijos en el árbol de la tienda). Las categorías padre duplican productos.
 - Los nombres en `myCategory` deben coincidir con los de tu API / `docs/categorias-llm-contexto.md` (el script LLM usa esa lista cerrada).
-- Orígenes viejos (Alumetal, Edify, etc.) pueden tener el mapeo ya en `scripts/*-category-map.ts`; los nuevos deberían usar `map:{origen}:categories` tras implementar el scraper con modo `categories`.
+- El mapeo que usa el scrape está en `scripts/{origen}-category-mapping.json` (Alumetal: `scripts/alumetal-category-mapping.json`). `scripts/*-category-map.ts` queda como default de prueba. Los orígenes nuevos usan `map:{origen}:categories` después del modo `categories`.
 
 ### Orígenes con mapeo LLM automático
 
@@ -114,10 +122,10 @@ Ejecutar **siempre desde la raíz** del proyecto. Usan `fetch` + Cheerio. El mod
 
 | Origen | Scrape completo | Notas |
 |--------|-----------------|-------|
-| **Alumetal** | `npm run scrape:alumetal` | Mapeo en `scripts/alumetal-category-map.ts`. `categories` / `test`. |
+| **Alumetal** | `npm run scrape:alumetal` | Mapeo en `scripts/alumetal-category-mapping.json`. `categories` prellena `myCategory` desde `CATEGORY_MAP`. `test`. |
 | **Todo Proyectable** | `npm run scrape:todoproyectable` | Igual patrón: `categories`, `test`, `all`. |
 | **Edify** | `npm run scrape:edify` | `categories`, `test`, `all`. |
-| **Materiales Moreno** | `npm run scrape:moreno` | `categories`, `test`, `all`. |
+| **Materiales Moreno** | `npm run scrape:moreno` | Script `scripts/scrape-materiales-moreno.ts`. `categories`, `test`, `all`. |
 | **Merlino** | `npm run scrape:merlino` | Seguir [flujo estándar](#flujo-estándar-de-scrapers). VTEX. |
 | **Ropelato** | `npm run scrape:ropelato` | Seguir [flujo estándar](#flujo-estándar-de-scrapers). PrestaShop. |
 
@@ -180,7 +188,7 @@ npm run scrape:moreno
 npm run map:categories:pending
 ```
 
-Equivalente manual: `npx tsx scripts/scrape-{origen}.ts [categories|mapping-check|test|all]`.
+Equivalente manual: `npx tsx scripts/scrape-{origen}.ts [categories|test|all]`. `mapping-check` solo en Merlino y Ropelato (`npx tsx scripts/scrape-merlino.ts mapping-check`, `npx tsx scripts/scrape-ropelato.ts mapping-check`). Moreno: `npx tsx scripts/scrape-materiales-moreno.ts [categories|test|all]`.
 
 ## Salida
 
@@ -192,7 +200,7 @@ Todo cae en **`scripts/output/`**, por ejemplo:
 - Materiales Moreno: `moreno-products-raw.json`, `moreno-materials.json` (+ `moreno-categories.json` / `moreno-category-mapping.csv` en `categories`).
 - Merlino / Ropelato: `{origen}-categories.json`, `{origen}-category-mapping.csv`, mapeo final en `scripts/{origen}-category-mapping.json`; scrape: `{origen}-products-all.json`, `{origen}-materials-all.json`.
 
-Los JSON `materials` se importan en la app. El mapeo de categorías vive en `scripts/{origen}-category-mapping.json` (generado por `map:{origen}:categories`) o, en orígenes legacy, en `scripts/*-category-map.ts`.
+Los JSON `materials` se importan en la app. El mapeo de categorías vive en `scripts/{origen}-category-mapping.json` (Alumetal: `scripts/alumetal-category-mapping.json`), generado por `map:{origen}:categories`. `scripts/*-category-map.ts` es el default de prueba. Los enlaces de tienda quedan en `data/source-links.json` y el historial de **Ejecutar** en `data/import-history.json`.
 
 ### Última actualización
 
