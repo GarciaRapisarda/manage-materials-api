@@ -1,0 +1,65 @@
+[
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "alumetal",
+    "updated": 1336,
+    "created": 0,
+    "skipped": 149,
+    "held": 3,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "edify",
+    "updated": 69,
+    "created": 0,
+    "skipped": 0,
+    "held": 2,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "merlino",
+    "updated": 508,
+    "created": 0,
+    "skipped": 85,
+    "held": 0,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "moreno",
+    "updated": 199,
+    "created": 0,
+    "skipped": 48,
+    "held": 1,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "ropelato",
+    "updated": 7852,
+    "created": 0,
+    "skipped": 1247,
+    "held": 17,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "todoproyectable",
+    "updated": 17,
+    "created": 0,
+    "skipped": 7,
+    "held": 0,
+    "failed": 0
+  },
+  {
+    "executedAt": "2026-12-18T19:07:52.538Z",
+    "source": "consolidado",
+    "updated": 9981,
+    "created": 0,
+    "skipped": 1536,
+    "held": 23,
+    "failed": 0
+  }
+]

@@ -72,6 +72,20 @@ function categoryPageUrl(slug: string, page: number): string {
   return page <= 1 ? base : `${base}?page=${page}`;
 }
 
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, url: string) {
+    super(`HTTP ${status}: ${url}`);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+function isRetiredCategory(error: unknown): error is HttpError {
+  return error instanceof HttpError && (error.status === 404 || error.status === 410);
+}
+
 async function fetchHtml(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: {
@@ -82,7 +96,7 @@ async function fetchHtml(url: string): Promise<string> {
       "Accept-Language": "es-AR,es;q=0.9",
     },
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+  if (!res.ok) throw new HttpError(res.status, url);
   return res.text();
 }
 
@@ -162,7 +176,8 @@ function getTotalPages(html: string): number {
 
 async function scrapeCategory(
   target: ScrapeTarget,
-  maxPages: number
+  maxPages: number,
+  skipped: string[]
 ): Promise<ScrapedProduct[]> {
   const all: ScrapedProduct[] = [];
   const seen = new Set<string>();
@@ -171,7 +186,19 @@ async function scrapeCategory(
   for (let page = 1; page <= maxPages; page++) {
     const url = categoryPageUrl(target.slug, page);
     console.log(`  Fetching ${url}`);
-    const html = await fetchHtml(url);
+    let html: string;
+    try {
+      html = await fetchHtml(url);
+    } catch (error) {
+      if (page === 1 && isRetiredCategory(error)) {
+        console.warn(
+          `Aviso: se omite la categoría ${target.slug} (HTTP ${error.status}). ${url}`
+        );
+        skipped.push(target.slug);
+        return [];
+      }
+      throw error;
+    }
     if (page === 1) {
       totalPages = Math.min(getTotalPages(html), maxPages);
       console.log(`  Páginas a recorrer: ${totalPages}`);
@@ -337,10 +364,11 @@ async function runScrape(
 ): Promise<void> {
   const all: ScrapedProduct[] = [];
   const seenUrl = new Set<string>();
+  const skipped: string[] = [];
 
   for (const target of targets) {
     console.log(`\n${target.name} (${target.slug}) -> ${target.categoryMapped}`);
-    const batch = await scrapeCategory(target, maxPagesPerCategory);
+    const batch = await scrapeCategory(target, maxPagesPerCategory, skipped);
     for (const p of batch) {
       const key = p.url || p.productId;
       if (seenUrl.has(key)) continue;
@@ -371,6 +399,11 @@ async function runScrape(
       productCount: all.length,
       materialsFile: `ropelato-materials-${outputSuffix}.json`,
     });
+  }
+  if (skipped.length > 0) {
+    console.log(
+      `\nCategorías omitidas por 404/410: ${skipped.length} (${skipped.join(", ")})`
+    );
   }
 }
 
