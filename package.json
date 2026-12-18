@@ -36,6 +36,7 @@
     "map:categories:pending": "tsx scripts/map-categories-llm.ts all-pending",
     "scrape:all": "tsx scripts/scrape-all.ts",
     "analyze:import": "tsx scripts/analyze-import-json.ts",
+    "sync:prices": "tsx scripts/sync-prices.ts",
     "duplicates:review": "tsx scripts/review-duplicates.ts",
     "names:review": "tsx scripts/review-names.ts"
   },

@@ -38,6 +38,14 @@ Recorre Alumetal, Todo Proyectable, Edify, Moreno, Merlino y Ropelato. Actualiza
 4. **Ejecutar**. Enlaces en `data/source-links.json`. Resumen en `data/import-history.json`.
 5. Si quedaron Precio raro o Nombre distinto, **Anotar con modelo**.
 
+### Desde la consola
+
+- `npm run sync:prices` — dry-run, no escribe.
+- `npm run sync:prices -- --scrape --apply` — corrida mensual (scrape de todas las tiendas y, tras confirmar `[s/N]`, escribe).
+- `npm run sync:prices -- --source=<tienda> --with-creates` — sumar una fuente nueva (dry-run con dedupe). Para escribir, hace falta además `--apply`.
+
+`--fresh-days` (default 45) marca hasta cuántos días se toma un precio como fresco. Sin `--apply` no hay PATCH ni POST.
+
 Opcional, antes del paso 2, el mismo conteo por consola:
 
 ```bash

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { resolve } from "path";
 import { config } from "dotenv";
 import { alumetalToParsed, type AlumetalMaterial } from "../lib/alumetal-importer";
@@ -8,6 +8,7 @@ import {
   estimateLlmMinutes,
   LARGE_IMPORT_THRESHOLD,
 } from "../lib/import-plan";
+import { readSourceLinks } from "../lib/source-links";
 import type { Category } from "../types/category";
 import type { Material } from "../types/material";
 
@@ -47,17 +48,6 @@ async function fetchJson<T>(url: string, token: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-function loadSourceLinks(): Record<string, string> {
-  const primary = resolve(process.cwd(), "data", "source-links.json");
-  const fallback = resolve(process.cwd(), "scripts", "output", "source-links.json");
-  const linksPath = existsSync(primary) ? primary : fallback;
-  if (!existsSync(linksPath)) return {};
-  return (
-    (JSON.parse(readFileSync(linksPath, "utf-8")) as { links?: Record<string, string> }).links ??
-    {}
-  );
-}
-
 async function main() {
   const fileArg = process.argv[2];
   if (!fileArg) {
@@ -93,7 +83,7 @@ async function main() {
     filePath.toLowerCase().includes(name)
   );
   const parsed = alumetalToParsed(items, source ?? null);
-  const links = loadSourceLinks();
+  const links = readSourceLinks().links;
 
   const categoriesPath = CATEGORIES_PATH.startsWith("/")
     ? CATEGORIES_PATH.slice(1)
